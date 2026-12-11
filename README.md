@@ -42,3 +42,37 @@ Konkrete Gesten und Sprachbefehle sollen in einer Nutzerstudie so gestaltet und 
 
 - **Primäre Plattform:** Tablet mit integrierter Kamera, Mikrofon und Lautsprecher
 - **Alternative Plattformen:** Smartphones und Webbrowser mit angepasstem Layout und unterstützter Kamera- beziehungsweise Mikrofon-Hardware
+
+## Prototyp 2: Gestenerkennung (Android)
+
+Erkennt Gesten vor der Frontkamera und zeigt sie groß in der Bildmitte sowie in einem Verlauf an. Kamera und Erkennung laufen nativ (CameraX + MediaPipe Tasks in Kotlin, `android/app/src/main/kotlin/.../vision`), Flutter erhält nur die Ergebnisse, wertet die Gesten aus und zeichnet das Overlay (`lib/features/gesture`). Ersetzt Prototyp 1 (reine Landmark-Anzeige).
+
+- Start: `flutter run` mit angeschlossenem Android-Gerät (Android 7+). Die Modelle (`*.task`) werden beim ersten Build automatisch nach `android/app/src/main/assets/models/` heruntergeladen.
+- Gesten: Wischen links/rechts/hoch/runter (nur mit mindestens 3 ausgestreckten Fingern, keine Faust), Zeigefinger-Wischen links/rechts (nur Zeigefinger erhoben, kleine Bewegungen der Fingerspitze reichen, kürzere Sperre der Gegenrichtung für schnelles Hin- und Herwischen), Daumen hoch (kurz halten), Hand schließen (offene Hand mit 4 ausgestreckten Fingern und Handfläche gerade zur Kamera, max. 25° Abweichung, für mindestens 2 Bilder → Faust innerhalb 1 s). Nach jeder erkannten Geste folgt eine Pause von mindestens 300 ms (einstellbar).
+- Wischen: Mindestweg, Mindesttempo, Sperre der Gegenrichtung gegen Rückholbewegungen und optional eine Regel für die Handfläche (zur Kamera / in Bewegungsrichtung).
+- Ausrichtung: Gesichts- und Schulterwinkel zur Kamera als Ampel mit einstellbarem Grenzwinkel. Die Kontextprüfung (Gate) verwirft Gesten, wenn die Person nicht zum Tablet gerichtet ist; eine einstellbare Nachlaufzeit (Standard 1 s) lässt Gesten trotzdem zu, wenn die Ausrichtung kurz davor noch gepasst hat (z. B. wenn die Hand beim Wischen hoch/runter das Gesicht verdeckt). Verworfene Gesten erscheinen grau im Verlauf.
+- Einstellungen (Knopf oben rechts): Leistungsmodus, Quelle der Gesichtsausrichtung (grob aus Pose oder genau mit Face Landmarker), Analyse-Auflösung, Pose-Modell, CPU/GPU, Gate-Modus, Gesten-Parameter, Kamera, Overlay, Erkennungsschwellen.
+
+### Test-Ansicht für Nutzertests
+
+Standardansicht der App (Umschalten zur Entwickler-Ansicht über das Icon oben rechts). Schwarzer Hintergrund ohne Kamerabild; die erkannte Hand erscheint als warmweißes Skelett mit Glow, oben links zeigt ein zweigeteiltes Symbol die Ausrichtung (Kopf = Gesicht, Oberkörper = Schultern; grün/gelb/rot/grau).
+
+- **Testablauf:** 8 Gesten (Wischen links/rechts/hoch/runter mit offener Hand, Zeigefinger links/rechts, Daumen hoch, Hand schließen) je 4× in zufälliger Reihenfolge, dieselbe Geste höchstens 2× hintereinander. Die Anweisung steht oben; die erkannte Geste erscheint grün (richtig, weiter nach 0,8 s), rot (falsch, Aufgabe bleibt) oder grau (von der Kontextprüfung verworfen). Der Versuchsleiter kann Aufgaben überspringen.
+- **Ergebnis:** Zusammenfassung pro Geste (richtig, übersprungen, Fehlversuche, verworfen, mittlere Reaktionszeit) und CSV-Export über das Android-Teilen-Menü (Semikolon-getrennt, eine Zeile pro Aufgabe).
+- **Freier Modus:** Danach (oder direkt vom Start) werden alle erkannten Gesten ausführlich angezeigt, z. B. „Zeigefinger links · rechte Hand“.
+- **Hand-Darstellung:** vorerst nur das erkannte Handskelett (Gitterlinien und Gelenkpunkte) in Warmweiß mit Glow.
+
+### Leistung auf schwachen Geräten
+
+| Modus | Modelle | Galaxy Tab S6 Lite, GPU, 480p | 240p |
+|---|---|---|---|
+| Eco | nur Pose (Wischen über die Handgelenke, keine Handposen) | 13,6 FPS | 19 FPS |
+| Ausgewogen | Hand auf jedem Bild, Pose parallel auf jedem 2. Bild | Hand 12,6 / Pose 6,2 FPS | Hand 13,1 / Pose 6,5 FPS |
+| Präzise | Hand und Pose auf jedem Bild | je ~10 FPS | je ~10 FPS |
+
+Was die Bildrate bestimmt:
+- **GPU** war auf dem Testgerät in allen Modi schneller als CPU.
+- **Analyse-Auflösung**: Die Vorschau bleibt scharf, nur das Analysebild wird verkleinert. 240p ist schneller, erkennt Hände aus größerer Entfernung aber schlechter.
+- **Weniger Modelle**: Gesichts- und Schulterausrichtung ändern sich langsam, daher läuft die Pose im Modus „Ausgewogen“ nur auf jedem 2. Bild. Der Face Landmarker ist ein zusätzliches Modell und kostet Bildrate.
+- **Keine Warteschlange**: Ein neues Bild geht erst an MediaPipe, wenn das vorige fertig ist; Bildpuffer werden wiederverwendet und das Bild wird nicht gespiegelt (nur die Koordinaten).
+- **Licht**: Bei wenig Licht liefert die Kamera selbst weniger Bilder (Anzeige „Kamera … FPS“).

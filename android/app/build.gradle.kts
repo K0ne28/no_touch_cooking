@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -24,10 +26,16 @@ android {
         applicationId = "com.example.no_touch_cooking"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // MediaPipe Tasks benötigt mindestens API 24.
+        minSdk = maxOf(flutter.minSdkVersion, 24)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    androidResources {
+        // MediaPipe lädt Modelle per memory-mapping, daher unkomprimiert ablegen.
+        noCompress += "task"
     }
 
     buildTypes {
@@ -42,3 +50,47 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    val cameraxVersion = "1.7.0"
+    implementation("androidx.camera:camera-core:$cameraxVersion")
+    implementation("androidx.camera:camera-camera2:$cameraxVersion")
+    implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
+    implementation("androidx.camera:camera-view:$cameraxVersion")
+    implementation("com.google.mediapipe:tasks-vision:1.2.3")
+}
+
+// Die MediaPipe-Modelle werden nicht eingecheckt, sondern beim ersten Build heruntergeladen.
+val mediapipeModelDir = layout.projectDirectory.dir("src/main/assets/models")
+val mediapipeModels = mapOf(
+    "gesture_recognizer.task" to
+        "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/latest/gesture_recognizer.task",
+    "pose_landmarker_lite.task" to
+        "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task",
+    "pose_landmarker_full.task" to
+        "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task",
+    "face_landmarker.task" to
+        "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task",
+)
+
+val downloadMediapipeModels by tasks.registering {
+    inputs.property("models", mediapipeModels.toString())
+    outputs.dir(mediapipeModelDir)
+    doLast {
+        // Nicht mehr benötigte Modelle entfernen, damit sie nicht in der APK landen.
+        mediapipeModelDir.asFile.listFiles()?.filter { it.name !in mediapipeModels.keys }?.forEach { it.delete() }
+        mediapipeModels.forEach { (name, url) ->
+            val target = mediapipeModelDir.file(name).asFile
+            if (!target.exists()) {
+                target.parentFile.mkdirs()
+                val partial = File(target.parentFile, "$name.part")
+                URI(url).toURL().openStream().use { input ->
+                    partial.outputStream().use { output -> input.copyTo(output) }
+                }
+                partial.renameTo(target)
+            }
+        }
+    }
+}
+
+tasks.named("preBuild") { dependsOn(downloadMediapipeModels) }
