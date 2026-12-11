@@ -69,14 +69,23 @@ class TestSessionNotifier extends Notifier<TestSessionState> {
     state = const TestSessionState();
   }
 
+  String _csvName() {
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return 'gestentest_${now.year}${two(now.month)}${two(now.day)}_${two(now.hour)}${two(now.minute)}${two(now.second)}.csv';
+  }
+
   Future<void> shareResults() async {
     final run = state.run;
     if (run == null) return;
-    final now = DateTime.now();
-    String two(int v) => v.toString().padLeft(2, '0');
-    final name =
-        'gestentest_${now.year}${two(now.month)}${two(now.day)}_${two(now.hour)}${two(now.minute)}${two(now.second)}.csv';
-    await ref.read(visionChannelProvider).shareFile(name, resultsToCsv(run.results), 'text/csv');
+    await ref.read(visionChannelProvider).shareFile(_csvName(), resultsToCsv(run.results), 'text/csv');
+  }
+
+  /// Speichert die CSV im Download-Ordner und liefert den Speicherort.
+  Future<String?> downloadResults() async {
+    final run = state.run;
+    if (run == null) return null;
+    return ref.read(visionChannelProvider).saveFile(_csvName(), resultsToCsv(run.results), 'text/csv');
   }
 
   void _onGesture(GestureEvent event) {

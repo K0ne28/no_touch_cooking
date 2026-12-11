@@ -23,6 +23,9 @@ class VisionChannel {
   Future<void> openAppSettings() => _methods.invokeMethod<void>('openAppSettings');
 
   /// Speichert [content] als Datei und öffnet das Android-Teilen-Menü.
+  Future<String?> saveFile(String fileName, String content, String mimeType) =>
+      _methods.invokeMethod<String>('saveFile', {'fileName': fileName, 'content': content, 'mimeType': mimeType});
+
   Future<void> shareFile(String fileName, String content, String mimeType) =>
       _methods.invokeMethod<void>('shareFile', {'fileName': fileName, 'content': content, 'mimeType': mimeType});
 

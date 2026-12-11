@@ -1,7 +1,11 @@
 package com.example.no_touch_cooking.vision
 
 import android.Manifest
+import android.content.ContentValues
 import android.content.Intent
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.net.Uri
@@ -108,6 +112,19 @@ class VisionController(
                     result.error("share_failed", e.message, null)
                 }
             }
+            "saveFile" -> {
+                try {
+                    result.success(
+                        saveFile(
+                            call.argument<String>("fileName") ?: "export.txt",
+                            call.argument<String>("content") ?: "",
+                            call.argument<String>("mimeType") ?: "text/plain",
+                        ),
+                    )
+                } catch (e: Exception) {
+                    result.error("save_failed", e.message, null)
+                }
+            }
             "openAppSettings" -> {
                 activity.startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null)),
@@ -139,6 +156,27 @@ class VisionController(
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         activity.startActivity(Intent.createChooser(intent, fileName))
+    }
+
+    /** Speichert die Datei im öffentlichen Download-Ordner und liefert einen Anzeigepfad. */
+    private fun saveFile(fileName: String, content: String, mimeType: String): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                put(MediaStore.Downloads.MIME_TYPE, mimeType)
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            }
+            val resolver = activity.contentResolver
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("Download konnte nicht angelegt werden")
+            resolver.openOutputStream(uri)?.use { it.write(content.toByteArray()) }
+                ?: throw IllegalStateException("Download nicht beschreibbar")
+            return "Downloads/$fileName"
+        }
+        val dir = activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: activity.filesDir
+        dir.mkdirs()
+        val file = File(dir, fileName).apply { writeText(content) }
+        return file.absolutePath
     }
 
     private fun requestCameraPermission(result: MethodChannel.Result) {

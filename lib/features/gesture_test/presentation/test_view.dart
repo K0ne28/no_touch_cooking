@@ -330,18 +330,16 @@ class _Summary extends ConsumerWidget {
                 children: [
                   FilledButton.icon(
                     onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
                       try {
-                        await notifier.shareResults();
+                        final path = await notifier.downloadResults();
+                        messenger.showSnackBar(SnackBar(content: Text('Gespeichert: $path')));
                       } catch (e) {
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(
-                            context,
-                          ).showSnackBar(SnackBar(content: Text('Teilen fehlgeschlagen: $e')));
-                        }
+                        messenger.showSnackBar(SnackBar(content: Text('Download fehlgeschlagen: $e')));
                       }
                     },
-                    icon: const Icon(Icons.share),
-                    label: const Text('CSV teilen'),
+                    icon: const Icon(Icons.download),
+                    label: const Text('CSV herunterladen'),
                   ),
                   OutlinedButton(onPressed: notifier.enterFreeMode, child: const Text('Freier Modus')),
                   OutlinedButton(onPressed: notifier.start, child: const Text('Neuer Test')),
