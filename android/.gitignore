@@ -15,3 +15,4 @@ key.properties
 
 # Heruntergeladene MediaPipe-Modelle (siehe app/build.gradle.kts)
 /app/src/main/assets/models/
+/app/src/main/assets/vosk/

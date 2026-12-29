@@ -31,7 +31,8 @@ void main() {
 
   group('TestRun', () {
     final start = DateTime(2026, 12, 11, 10);
-    TestRun run() => TestRun(sequence: const [GestureType.swipeLeft, GestureType.thumbsUp], trialStartedAt: start);
+    TestRun<GestureType> run() =>
+        TestRun(sequence: const [GestureType.swipeLeft, GestureType.thumbsUp], trialStartedAt: start);
 
     test('falsche Geste bleibt stehen, richtige wertet mit Reaktionszeit', () {
       var r = run();
@@ -73,7 +74,7 @@ void main() {
 
   test('Zusammenfassung und CSV', () {
     final start = DateTime(2026, 12, 11, 10);
-    final results = [
+    final results = <TrialResult<GestureType>>[
       TrialResult(
         number: 1,
         target: GestureType.swipeLeft,

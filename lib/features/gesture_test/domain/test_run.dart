@@ -1,6 +1,6 @@
 import '../../gesture/domain/gesture_event.dart';
 
-class TrialResult {
+class TrialResult<T> {
   const TrialResult({
     required this.number,
     required this.target,
@@ -9,28 +9,35 @@ class TrialResult {
     required this.rejectedAttempts,
     required this.startedAt,
     this.reactionTime,
+    this.missedAttempts = 0,
   });
 
   /// 1-basiert.
   final int number;
-  final GestureType target;
+  final T target;
   final bool skipped;
 
-  /// Falsch erkannte Gesten, bevor die richtige kam.
-  final List<GestureType> wrongAttempts;
+  /// Falsch erkannte Eingaben, bevor die richtige kam.
+  final List<T> wrongAttempts;
 
-  /// Gesten, die die Kontextprüfung (Gate) verworfen hat.
+  /// Eingaben, die die Kontextprüfung (Gate) bzw. ein Filter verworfen hat.
   final int rejectedAttempts;
+
+  /// Versuche, bei denen gar nichts erkannt wurde (von der Versuchsleitung gemeldet).
+  final int missedAttempts;
   final DateTime startedAt;
 
-  /// Zeit von der Anzeige der Aufgabe bis zur richtigen Geste (null bei Überspringen).
+  /// Zeit von der Anzeige der Aufgabe bis zur richtigen Eingabe (null bei Überspringen).
   final Duration? reactionTime;
+
+  bool get correctAtFirstAttempt => !skipped && wrongAttempts.isEmpty && rejectedAttempts == 0 && missedAttempts == 0;
 }
 
 enum FeedbackKind { correct, wrong, rejected, neutral }
 
-/// Ein Testdurchlauf. Unveränderlich; jede Aktion liefert einen neuen Zustand.
-class TestRun {
+/// Ein Testdurchlauf über Eingaben vom Typ [T] (Gesten oder Sprachbefehle).
+/// Unveränderlich; jede Aktion liefert einen neuen Zustand.
+class TestRun<T> {
   const TestRun({
     required this.sequence,
     required this.trialStartedAt,
@@ -38,72 +45,80 @@ class TestRun {
     this.results = const [],
     this.wrongAttempts = const [],
     this.rejectedAttempts = 0,
+    this.missedAttempts = 0,
     this.awaitingNext = false,
   });
 
-  final List<GestureType> sequence;
+  final List<T> sequence;
   final int index;
-  final List<TrialResult> results;
+  final List<TrialResult<T>> results;
   final DateTime trialStartedAt;
-  final List<GestureType> wrongAttempts;
+  final List<T> wrongAttempts;
   final int rejectedAttempts;
+  final int missedAttempts;
 
   /// Die aktuelle Aufgabe ist gelöst, die nächste folgt gleich.
   final bool awaitingNext;
 
   bool get finished => index >= sequence.length;
-  GestureType? get target => finished ? null : sequence[index];
+  T? get target => finished ? null : sequence[index];
 
-  /// Wertet eine erkannte Geste aus. Gibt null als Feedback zurück, wenn die Geste
-  /// ignoriert wurde (z. B. während der Pause nach einer richtigen Geste).
-  (TestRun, FeedbackKind?) onGesture(GestureEvent event) {
+  /// Wertet eine erkannte Eingabe aus. Gibt null als Feedback zurück, wenn sie
+  /// ignoriert wurde (z. B. während der Pause nach einer richtigen Eingabe).
+  (TestRun<T>, FeedbackKind?) onInput(T input, {required bool accepted, required DateTime time}) {
     final target = this.target;
     if (target == null || awaitingNext) return (this, null);
-    if (!event.accepted) return (_copy(rejectedAttempts: rejectedAttempts + 1), FeedbackKind.rejected);
-    if (event.type != target) return (_copy(wrongAttempts: [...wrongAttempts, event.type]), FeedbackKind.wrong);
+    if (!accepted) return (_copy(rejectedAttempts: rejectedAttempts + 1), FeedbackKind.rejected);
+    if (input != target) return (_copy(wrongAttempts: [...wrongAttempts, input]), FeedbackKind.wrong);
 
-    final result = TrialResult(
-      number: index + 1,
-      target: target,
-      skipped: false,
-      wrongAttempts: wrongAttempts,
-      rejectedAttempts: rejectedAttempts,
-      startedAt: trialStartedAt,
-      reactionTime: event.time.difference(trialStartedAt),
-    );
+    final result = _result(target, skipped: false, reactionTime: time.difference(trialStartedAt));
     return (_copy(results: [...results, result], awaitingNext: true), FeedbackKind.correct);
   }
 
+  /// Versuchsleiter meldet: etwas wurde gesagt oder gezeigt, aber nicht erkannt.
+  TestRun<T> miss() => finished || awaitingNext ? this : _copy(missedAttempts: missedAttempts + 1);
+
   /// Versuchsleiter überspringt die aktuelle Aufgabe.
-  TestRun skip(DateTime now) {
+  TestRun<T> skip(DateTime now) {
     final target = this.target;
     if (target == null || awaitingNext) return this;
-    final result = TrialResult(
-      number: index + 1,
-      target: target,
-      skipped: true,
-      wrongAttempts: wrongAttempts,
-      rejectedAttempts: rejectedAttempts,
-      startedAt: trialStartedAt,
-    );
-    return _copy(results: [...results, result], awaitingNext: true).next(now);
+    return _copy(results: [...results, _result(target, skipped: true)], awaitingNext: true).next(now);
   }
 
   /// Wechselt zur nächsten Aufgabe.
-  TestRun next(DateTime now) => TestRun(sequence: sequence, index: index + 1, results: results, trialStartedAt: now);
+  TestRun<T> next(DateTime now) =>
+      TestRun<T>(sequence: sequence, index: index + 1, results: results, trialStartedAt: now);
 
-  TestRun _copy({
-    List<TrialResult>? results,
-    List<GestureType>? wrongAttempts,
+  TrialResult<T> _result(T target, {required bool skipped, Duration? reactionTime}) => TrialResult<T>(
+    number: index + 1,
+    target: target,
+    skipped: skipped,
+    wrongAttempts: wrongAttempts,
+    rejectedAttempts: rejectedAttempts,
+    missedAttempts: missedAttempts,
+    startedAt: trialStartedAt,
+    reactionTime: reactionTime,
+  );
+
+  TestRun<T> _copy({
+    List<TrialResult<T>>? results,
+    List<T>? wrongAttempts,
     int? rejectedAttempts,
+    int? missedAttempts,
     bool? awaitingNext,
-  }) => TestRun(
+  }) => TestRun<T>(
     sequence: sequence,
     index: index,
     results: results ?? this.results,
     trialStartedAt: trialStartedAt,
     wrongAttempts: wrongAttempts ?? this.wrongAttempts,
     rejectedAttempts: rejectedAttempts ?? this.rejectedAttempts,
+    missedAttempts: missedAttempts ?? this.missedAttempts,
     awaitingNext: awaitingNext ?? this.awaitingNext,
   );
+}
+
+extension GestureTestRun on TestRun<GestureType> {
+  (TestRun<GestureType>, FeedbackKind?) onGesture(GestureEvent event) =>
+      onInput(event.type, accepted: event.accepted, time: event.time);
 }

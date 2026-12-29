@@ -25,15 +25,15 @@ class GestureSummary {
 }
 
 /// Zusammenfassung pro Geste in der Reihenfolge von [order].
-List<GestureSummary> summarize(List<TrialResult> results, List<GestureType> order) => [
+List<GestureSummary> summarize(List<TrialResult<GestureType>> results, List<GestureType> order) => [
   for (final type in order)
     if (results.any((r) => r.target == type)) _summary(type, results.where((r) => r.target == type).toList()),
 ];
 
 /// Zusammenfassung über alle Aufgaben.
-GestureSummary summarizeAll(List<TrialResult> results) => _summary(null, results);
+GestureSummary summarizeAll(List<TrialResult<GestureType>> results) => _summary(null, results);
 
-GestureSummary _summary(GestureType? type, List<TrialResult> trials) {
+GestureSummary _summary(GestureType? type, List<TrialResult<GestureType>> trials) {
   final times = [for (final t in trials) ?t.reactionTime];
   return GestureSummary(
     type: type,
@@ -49,7 +49,7 @@ GestureSummary _summary(GestureType? type, List<TrialResult> trials) {
 }
 
 /// CSV mit einer Zeile pro Aufgabe, Trennzeichen Semikolon (für deutsches Excel).
-String resultsToCsv(List<TrialResult> results) {
+String resultsToCsv(List<TrialResult<GestureType>> results) {
   final buffer = StringBuffer()
     ..writeln('nr;geste;ergebnis;reaktionszeit_ms;fehlversuche;falsche_gesten;verworfen_gate;start');
   for (final r in results) {

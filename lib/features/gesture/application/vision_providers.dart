@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/app_view.dart';
 import '../data/vision_channel.dart';
 import '../domain/fps_counter.dart';
 import '../domain/landmarks.dart';
@@ -30,7 +31,11 @@ class VisionConfigNotifier extends Notifier<VisionConfig> {
     if (sync) unawaited(push());
   }
 
-  Future<void> push() => ref.read(visionChannelProvider).configure(state);
+  /// Auf den Sprachseiten läuft nur das Pose-Modell, die gewählten Einstellungen
+  /// der Gestenerkennung bleiben erhalten.
+  Future<void> push() => ref
+      .read(visionChannelProvider)
+      .configure(ref.read(appViewProvider).usesSpeech ? state.copyWith(mode: PerformanceMode.eco) : state);
 }
 
 class OverlaySettingsNotifier extends Notifier<OverlaySettings> {

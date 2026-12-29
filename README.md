@@ -36,7 +36,7 @@ Konkrete Gesten und Sprachbefehle sollen in einer Nutzerstudie so gestaltet und 
 - **Framework:** Flutter für eine gemeinsame Codebasis
 - **Gestenerkennung:** Google MediaPipe Vision
 - **Kontextprüfung:** Erkennung von Körperausrichtung, Blickrichtung und Gerätebezug zum Schutz vor unbeabsichtigten Befehlen
-- **Spracherkennung:** Integration einer Spracherkennungsbibliothek, beispielsweise Whisper
+- **Spracherkennung:** Vosk, offline auf dem Gerät mit fester Wortliste (siehe Prototyp 3)
 
 ## Zielplattformen
 
@@ -55,7 +55,7 @@ Erkennt Gesten vor der Frontkamera und zeigt sie groß in der Bildmitte sowie in
 
 ### Test-Ansicht für Nutzertests
 
-Standardansicht der App (Umschalten zur Entwickler-Ansicht über das Icon oben rechts). Schwarzer Hintergrund ohne Kamerabild; die erkannte Hand erscheint als warmweißes Skelett mit Glow, oben links zeigt ein zweigeteiltes Symbol die Ausrichtung (Kopf = Gesicht, Oberkörper = Schultern; grün/gelb/rot/grau).
+Seite „Gestentest“ im Menü oben rechts. Schwarzer Hintergrund ohne Kamerabild; die erkannte Hand erscheint als warmweißes Skelett mit Glow, oben links zeigt ein zweigeteiltes Symbol die Ausrichtung (Kopf = Gesicht, Oberkörper = Schultern; grün/gelb/rot/grau).
 
 - **Testablauf:** 8 Gesten (Wischen links/rechts/hoch/runter mit offener Hand, Zeigefinger links/rechts, Daumen hoch, Hand schließen) je 4× in zufälliger Reihenfolge, dieselbe Geste höchstens 2× hintereinander. Die Anweisung steht oben; die erkannte Geste erscheint grün (richtig, weiter nach 0,8 s), rot (falsch, Aufgabe bleibt) oder grau (von der Kontextprüfung verworfen). Der Versuchsleiter kann Aufgaben überspringen.
 - **Ergebnis:** Zusammenfassung pro Geste (richtig, übersprungen, Fehlversuche, verworfen, mittlere Reaktionszeit) und CSV-Export über das Android-Teilen-Menü (Semikolon-getrennt, eine Zeile pro Aufgabe).
@@ -76,3 +76,18 @@ Was die Bildrate bestimmt:
 - **Weniger Modelle**: Gesichts- und Schulterausrichtung ändern sich langsam, daher läuft die Pose im Modus „Ausgewogen“ nur auf jedem 2. Bild. Der Face Landmarker ist ein zusätzliches Modell und kostet Bildrate.
 - **Keine Warteschlange**: Ein neues Bild geht erst an MediaPipe, wenn das vorige fertig ist; Bildpuffer werden wiederverwendet und das Bild wird nicht gespiegelt (nur die Koordinaten).
 - **Licht**: Bei wenig Licht liefert die Kamera selbst weniger Bilder (Anzeige „Kamera … FPS“).
+
+## Prototyp 3: Sprachsteuerung (Android)
+
+Startseite der App. Erkennt kurze deutsche Befehle offline mit [Vosk](https://alphacephei.com/vosk/) und zählt sie nur, wenn die Person zum Tablet gerichtet ist. Es gibt kein Aktivierungswort. Aufnahme und Erkennung laufen nativ (`android/app/src/main/kotlin/.../voice`), Befehlslogik und Oberfläche in `lib/features/speech` und `lib/features/speech_test`. Ton wird nicht gespeichert.
+
+- Start: `flutter run`. Das Sprachmodell (`vosk-model-small-de-0.15`) wird beim ersten Build nach `android/app/src/main/assets/vosk/` heruntergeladen. Die App fragt nach Kamera und Mikrofon; der erste Start dauert einige Sekunden, weil das Modell entpackt wird.
+- **Seiten** (Menü oben rechts): Sprachtest, Gestentest, Entwickler Gesten, Entwickler Sprache, Handmodell-Vorschau. Ein laufender Test wird erst nach Rückfrage verlassen. Auf den Sprachseiten läuft nur das Pose-Modell, das Mikrofon nur dort.
+- **Befehle:** weiter, zurück, nochmal, zutaten, timer start, timer stopp („starten“/„stoppen“ gelten auch) und ein eigener Timer mit Dauer („fünf minuten timer“ oder „timer fünf minuten“, 1 bis 60 Minuten). Ein Befehl löst nach der Sprechpause aus und nur, wenn er allein gesprochen wird.
+- **Timer:** In der Entwickler-Ansicht Sprache läuft ein sichtbarer Countdown: Die Dauer stellt ihn, „timer stopp“ hält ihn an, „timer start“ setzt ihn fort. Kein Ton beim Ablaufen. Im Test wird nur die Erkennung geprüft.
+- **Gate:** Standard „Gesicht“. Ein Befehl zählt nur, wenn man beim Sprechbeginn zum Tablet gerichtet ist, ohne Nachlaufzeit (in der Entwickleransicht einstellbar, Standard 0 s).
+- **Testablauf:** Angaben zu Dunstabzug und Abstand, dann jeder der 7 Befehle 4× in zufälliger Reihenfolge (28 Aufgaben), höchstens 2× derselbe hintereinander. Jeder eigene Timer hat eine andere Dauer. „Nicht erkannt“ zählt einen Versuch, bei dem gar nichts ankam; „Überspringen“ geht zur nächsten Aufgabe. CSV mit einer Zeile pro Aufgabe im Download-Ordner.
+- **Freier Modus:** protokolliert alles Gehörte samt Entscheidung, um Fehlauslösungen beim Reden zu messen; eigener CSV-Export.
+- **Entwickler Sprache:** zeigt live Pegel, Ausrichtung und was Vosk versteht. Einstellbar sind Konfidenz, Sprechpause, Mindestpegel, Rauschunterdrückung (falls das Gerät sie bietet), „Befehl im Satz zählt“, Ablenkwörter, Befehlswörter und Gate. Alles gilt auch im Test, wird gespeichert und steht in der CSV.
+
+**Fremde Wörter:** Mit nur wenigen Wörtern in der Grammatik ordnet Vosk fremde Wörter oft mit voller Konfidenz einem Befehl zu (bei Tests mit synthetischer Stimme z. B. „Wasser“ → „weiter“, „ja“ → „timer“). Die Konfidenzschwelle hilft dagegen kaum. Der Schalter „Ablenkwörter“ (Standard aus) nimmt häufige Wörter mit in die Grammatik, die viele dieser Fälle abfangen.

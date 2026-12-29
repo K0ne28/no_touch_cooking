@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../app/app_view.dart';
+import '../../../app/app_menu.dart';
 import '../../gesture/application/gesture_providers.dart';
 import '../../gesture/application/vision_providers.dart';
 import '../../gesture/domain/attention_gate.dart';
+import '../../gesture/domain/gesture_event.dart';
 import '../../gesture/domain/vision_config.dart';
 import '../../hand_model/application/hand_model_providers.dart';
 import '../../hand_model/presentation/tracked_hand_overlay.dart';
@@ -54,12 +55,7 @@ class TestView extends ConsumerWidget {
                           icon: Icon(details ? Icons.fingerprint : Icons.do_not_touch_outlined),
                           onPressed: ref.read(handDetailsProvider.notifier).toggle,
                         ),
-                        IconButton(
-                          tooltip: 'Entwickler-Ansicht',
-                          color: Colors.white24,
-                          icon: const Icon(Icons.developer_mode),
-                          onPressed: ref.read(appViewProvider.notifier).toggle,
-                        ),
+                        const AppMenu(color: Colors.white38),
                       ],
                     ),
                   ),
@@ -269,7 +265,7 @@ class _FeedbackLine extends StatelessWidget {
 class _Summary extends ConsumerWidget {
   const _Summary(this.run);
 
-  final TestRun run;
+  final TestRun<GestureType> run;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

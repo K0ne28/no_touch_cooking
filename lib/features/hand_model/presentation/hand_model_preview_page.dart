@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/app_menu.dart';
 import '../application/hand_model_providers.dart';
 
 import '../domain/hand_mesh.dart';
@@ -124,6 +125,7 @@ class _HandModelPreviewPageState extends ConsumerState<HandModelPreviewPage> wit
             icon: const Icon(Icons.center_focus_strong),
             onPressed: () => setState(() => _yaw = _pitch = 0),
           ),
+          const AppMenu(),
         ],
       ),
       body: Column(

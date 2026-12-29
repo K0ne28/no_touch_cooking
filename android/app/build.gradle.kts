@@ -1,4 +1,5 @@
 import java.net.URI
+import java.util.zip.ZipInputStream
 
 plugins {
     id("com.android.application")
@@ -58,6 +59,33 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
     implementation("androidx.camera:camera-view:$cameraxVersion")
     implementation("com.google.mediapipe:tasks-vision:1.2.3")
+    implementation("com.alphacephei:vosk-android:0.3.75")
+}
+
+// Deutsches Vosk-Modell, ebenfalls nicht eingecheckt. Eigener Ordner, weil der
+// MediaPipe-Download fremde Dateien aus "assets/models" löscht.
+val voskModelName = "vosk-model-small-de-0.15"
+val voskAssetDir = layout.projectDirectory.dir("src/main/assets/vosk")
+
+val downloadVoskModel by tasks.registering {
+    inputs.property("model", voskModelName)
+    outputs.dir(voskAssetDir)
+    doLast {
+        val target = voskAssetDir.dir(voskModelName).asFile
+        if (target.exists()) return@doLast
+        val root = voskAssetDir.asFile
+        root.deleteRecursively()
+        val partial = File(root, "$voskModelName.part")
+        ZipInputStream(URI("https://alphacephei.com/vosk/models/$voskModelName.zip").toURL().openStream()).use { zip ->
+            generateSequence { zip.nextEntry }.filterNot { it.isDirectory }.forEach { entry ->
+                // Das Archiv enthält einen Ordner mit dem Modellnamen, der hier wegfällt.
+                val file = File(partial, entry.name.substringAfter('/'))
+                file.parentFile.mkdirs()
+                file.outputStream().use { output -> zip.copyTo(output) }
+            }
+        }
+        check(partial.renameTo(target)) { "Vosk-Modell konnte nicht nach $target verschoben werden" }
+    }
 }
 
 // Die MediaPipe-Modelle werden nicht eingecheckt, sondern beim ersten Build heruntergeladen.
@@ -93,4 +121,4 @@ val downloadMediapipeModels by tasks.registering {
     }
 }
 
-tasks.named("preBuild") { dependsOn(downloadMediapipeModels) }
+tasks.named("preBuild") { dependsOn(downloadMediapipeModels, downloadVoskModel) }

@@ -12,7 +12,7 @@ Alle Eingabequellen erzeugen abstrakte **`AppCommand`s** (z. B. next, previous, 
 
 ```
 Kamera ─► MediaPipe (Hand/Face/Pose, nativ) ─► GestureRecognizer ─┐
-Mikrofon ─► speech_to_text ─► CommandMatcher ──────────────────────┼─► ContextGate ─► CommandBus ─► UI / CookingSession
+Mikrofon ─► Vosk (nativ) ─► CommandMatcher ───────────────────────┼─► ContextGate ─► CommandBus ─► UI / CookingSession
 Debug-Eingabe (Buttons/Tastatur) ──────────────────────────────────┘        │
                                                                   StudyLogger (alle Events, auch verworfene)
 ```
@@ -26,7 +26,7 @@ Debug-Eingabe (Buttons/Tastatur) ───────────────�
 | Routing | `go_router` |
 | Kamera | `camera` (Frame-Stream) + `permission_handler` |
 | Gesten | MediaPipe Tasks nativ (Android: Kotlin `tasks-vision`, iOS: Swift `MediaPipeTasksVision`) via Platform Channel / Pigeon. Zu Beginn kurzer Spike: Community-Plugins vs. eigener Channel, Performance prüfen |
-| Sprache | `speech_to_text` (de-DE, iOS/Android-System-Engine), später Whisper-Evaluation |
+| Sprache | Vosk nativ (Android: `vosk-android`, `vosk-model-small-de-0.15`), offline, feste Wortliste, kein Aktivierungswort |
 | Vorlesen | `flutter_tts` |
 | Datenbank (Vollversion) | Drift |
 | Logging-Export | CSV/JSON-Datei + Teilen (`share_plus`) |
@@ -66,7 +66,7 @@ Abhängigkeiten, Ordnerstruktur, Riverpod/go_router, Domain-Modelle, Mock-Rezept
 Spike zur MediaPipe-Integration, Kamera → native Landmark-Erkennung → Dart, Debug-Overlay, erste Gesten-Recognizer, konfigurierbare Mappings und Schwellwerte.
 
 ### M2 – Prototyp Spracherkennung
-`speech_to_text` (de-DE) im Dauerhören mit Auto-Restart, CommandMatcher mit Synonymen, Aktivierungsmodi (feste Wörter / Wake-Word) umschaltbar, TTS.
+Umgesetzt für Android (siehe README, Prototyp 3, und `ideas/sprachsteuerung/plan.md`): Vosk im Dauerhören, Befehlsauswertung, Gate über die Ausrichtung statt Aktivierungswort, Testansicht mit CSV. TTS steht noch aus.
 
 ### M3 – Prototyp Steuerung/Interaktion
 Kochansicht, Befehle über CommandBus aus Geste + Sprache, Feedback bei erkannten Befehlen, Kontextprüfung (Gesicht/Schulter) als zuschaltbares Gate, Studien-Logging + Export.

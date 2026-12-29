@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/app_view.dart';
 import '../../gesture/application/gesture_providers.dart';
 import '../../gesture/application/vision_providers.dart';
 import '../../gesture/domain/gesture_event.dart';
@@ -22,7 +23,7 @@ class TestSessionState {
   const TestSessionState({this.phase = TestPhase.intro, this.run, this.feedback});
 
   final TestPhase phase;
-  final TestRun? run;
+  final TestRun<GestureType>? run;
 
   /// Zuletzt erkannte Geste mit Bewertung.
   final GestureFeedback? feedback;
@@ -89,6 +90,7 @@ class TestSessionNotifier extends Notifier<TestSessionState> {
   }
 
   void _onGesture(GestureEvent event) {
+    if (ref.read(appViewProvider) != AppView.gestureTest) return;
     switch (state.phase) {
       case TestPhase.running:
         final run = state.run!;
@@ -116,7 +118,7 @@ class TestSessionNotifier extends Notifier<TestSessionState> {
     }
   }
 
-  void _setRun(TestRun run, {required GestureFeedback? feedback}) {
+  void _setRun(TestRun<GestureType> run, {required GestureFeedback? feedback}) {
     state = TestSessionState(
       phase: run.finished ? TestPhase.finished : TestPhase.running,
       run: run,

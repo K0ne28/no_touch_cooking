@@ -16,23 +16,17 @@ const testGestures = [
 
 /// Zufällige Reihenfolge, in der jede Geste [repetitions]-mal vorkommt und dieselbe
 /// Geste höchstens [maxRun]-mal direkt hintereinander steht.
-List<GestureType> buildTestSequence(
-  List<GestureType> gestures, {
-  int repetitions = 4,
-  int maxRun = 2,
-  math.Random? random,
-}) {
+List<T> buildTestSequence<T>(List<T> gestures, {int repetitions = 4, int maxRun = 2, math.Random? random}) {
   final rng = random ?? math.Random();
   final remaining = {for (final g in gestures) g: repetitions};
-  final sequence = <GestureType>[];
+  final sequence = <T>[];
   final total = gestures.length * repetitions;
 
   // Zufällige Auswahl, gewichtet nach verbleibender Anzahl. Gesten, die die Regel
   // verletzen würden, sind gesperrt; wird eine Geste so häufig, dass sie sonst nicht
   // mehr unterzubringen wäre, wird sie bevorzugt.
   while (sequence.length < total) {
-    bool blocked(GestureType g) =>
-        sequence.length >= maxRun && sequence.sublist(sequence.length - maxRun).every((s) => s == g);
+    bool blocked(T g) => sequence.length >= maxRun && sequence.sublist(sequence.length - maxRun).every((s) => s == g);
 
     final candidates = remaining.entries.where((e) => e.value > 0 && !blocked(e.key)).toList();
     if (candidates.isEmpty) {

@@ -7,3 +7,11 @@
 -dontwarn com.google.mediapipe.**
 -dontwarn com.google.protobuf.**
 -dontwarn com.google.common.flogger.**
+
+# Vosk spricht seine native Bibliothek per JNA an, das Klassen und Methodennamen
+# zur Laufzeit nachschlägt.
+-keep class com.sun.jna.** { *; }
+-keepclassmembers class * extends com.sun.jna.** { public *; }
+-keep class org.vosk.** { *; }
+-keep class com.example.no_touch_cooking.voice.VoskVocabulary { *; }
+-dontwarn java.awt.**

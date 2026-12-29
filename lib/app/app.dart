@@ -1,6 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 
-import '../features/gesture/presentation/gesture_prototype_page.dart';
+import 'app_shell.dart';
 
 class NoTouchCookingApp extends StatelessWidget {
   const NoTouchCookingApp({super.key});
@@ -11,7 +11,7 @@ class NoTouchCookingApp extends StatelessWidget {
       title: 'No Touch Cooking',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(colorSchemeSeed: Colors.deepOrange, brightness: Brightness.dark),
-      home: const GesturePrototypePage(),
+      home: const AppShell(),
     );
   }
 }
